@@ -10,7 +10,7 @@
 html,body{height:100%;overflow:hidden;background:radial-gradient(circle at 50% 35%,#3b4258,#14161f);font-family:system-ui,sans-serif;color:#fff}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
 #status{position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%);background:#0009;border-radius:20px;padding:10px 18px;font-size:16px;white-space:nowrap;pointer-events:none}
-#bar{position:fixed;right:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;align-items:stretch;width:136px;z-index:10}
+#bar{position:fixed;right:12px;top:55%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;align-items:stretch;width:136px;z-index:10}
 button{font:inherit;font-size:13px;color:#fff;background:#141824cc;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid #ffffff38;border-radius:12px;padding:10px 10px;cursor:pointer;transition:transform .12s ease,background .15s ease,border-color .15s ease;box-shadow:0 4px 12px #0006}
 button:active{transform:scale(.94);background:#ffffff38}
 button.on{background:#3d7bd9ee;border-color:#7fb3ff}
@@ -22,7 +22,7 @@ button.on{background:#3d7bd9ee;border-color:#7fb3ff}
 #bhBtn{display:none;background:#1a0a2eee;border:1px solid #9b59b6;box-shadow:0 0 14px #8e44ad88;font-size:13px;padding:11px 8px;width:100%;white-space:nowrap}
 #meteorBtn{display:none;background:#a8321aee;border:1px solid #ff7043;box-shadow:0 0 14px #ff572288;font-size:13px;padding:11px 8px;width:100%;white-space:nowrap}
 .sep{height:1px;background:#ffffff24;margin:2px 0}
-#placeBtn{background:#2c6e49ee;border-color:#52b788;font-size:13px;padding:10px 8px;width:100%}
+#placeBtn{display:none;background:#2c6e49ee;border-color:#52b788;font-size:13px;padding:10px 8px;width:100%}
 #placePanel{position:fixed;left:12px;top:50%;transform:translateY(-50%);display:none;flex-direction:column;gap:8px;width:138px;background:#141824dd;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid #ffffff38;border-radius:14px;padding:10px;z-index:12;box-shadow:0 6px 20px #0008}
 #placePanel .pTitle{font-size:12px;text-align:center;opacity:.85}
 #placePanel .pRow{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -43,12 +43,35 @@ button.on{background:#3d7bd9ee;border-color:#7fb3ff}
 #sensBox{position:fixed;left:12px;top:calc(env(safe-area-inset-top) + 12px);background:#141824cc;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid #ffffff38;border-radius:12px;padding:7px 10px;display:flex;align-items:center;gap:8px;font-size:12px;z-index:15;box-shadow:0 4px 12px #0006}
 #sensBox input[type=range]{width:92px;accent-color:#4f9eff;cursor:pointer}
 #sensVal{min-width:28px;text-align:right;font-variant-numeric:tabular-nums;opacity:.9}
+
+#onlineBox{position:fixed;right:12px;top:calc(env(safe-area-inset-top) + 12px);width:136px;background:#141824dd;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid #ffffff38;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;z-index:20;box-shadow:0 4px 12px #0006;font-size:12px}
+#onlineBox .oTitle{font-size:12px;font-weight:600;text-align:center;color:#9fc5ff}
+#onlineBox button{padding:7px 6px;font-size:12px;border-radius:8px;width:100%}
+#onlineBox input{width:100%;padding:6px;border-radius:8px;border:1px solid #ffffff38;background:#0d1018;color:#fff;font-size:12px;text-align:center;outline:none;user-select:text;-webkit-user-select:text}
+#onlineKeyDisplay{background:#0d1018;border:1px dashed #7fb3ff;border-radius:8px;padding:6px;text-align:center;font-weight:700;letter-spacing:1px;color:#ffdf6b;font-size:13px;user-select:text;-webkit-user-select:text;cursor:pointer}
+#onlineStatus{font-size:11px;text-align:center;opacity:.9;line-height:1.25}
+#onlineLeaveBtn{background:#7f2a2aee;border-color:#e74c3c}
 </style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="status"></div>
 <div id="sensBox"><span>Сенса</span><input id="sens" type="range" min="0.1" max="3" step="0.05" value="1"><span id="sensVal">1.00</span></div>
+
+<div id="onlineBox">
+  <div class="oTitle">🌐 Онлайн</div>
+  <div id="onlineMenu">
+    <button id="onlineCreateBtn" style="margin-bottom:5px;background:#2c6e49ee;border-color:#52b788">Создать лобби</button>
+    <input id="onlineKeyInput" type="text" placeholder="Ключ лобби" maxlength="10" autocomplete="off">
+    <button id="onlineJoinBtn" style="margin-top:5px;background:#2980b9ee;border-color:#5dade2">Зайти в лобби</button>
+  </div>
+  <div id="onlineRoom" style="display:none;flex-direction:column;gap:6px">
+    <div id="onlineKeyDisplay" title="Нажми, чтобы скопировать">—</div>
+    <div id="onlineStatus">Ожидание…</div>
+    <button id="onlineLeaveBtn">Выйти из лобби</button>
+  </div>
+</div>
 <div id="bar">
   <button id="fsBtn">⛶ Весь экран</button>
   <button id="undo">↶ Отменить</button>
@@ -364,7 +387,7 @@ function boom(freq,len,vol){
   }catch(e){}
 }
 function enterTank(){
-  if(tank||cat||over||busy)return;
+  if(!isCheatAllowed||tank||cat||over||busy)return;
   selected=-1; moves=[]; anims=[]; sync();
   const free=pieces.filter(p=>isW(p.p));
   const parts=PARTS.map(([t,at_,tilt,rot,size,barrel])=>{
@@ -774,7 +797,7 @@ function drawTank(){
 var cat=null, catPick=false;
 var placeMode=false, placeColor='w', placeType='q', placeDelete=false;
 function togglePlaceMode(force){
-  if(tank||cat||bh||busy) return;
+  if(!isCheatAllowed||tank||cat||bh||busy) return;
   placeMode = (typeof force==='boolean') ? force : !placeMode;
   if(placeMode){
     catPick=false; selected=-1; moves=[];
@@ -850,6 +873,7 @@ function findCatPath(targetSq){
   return {pts, side};
 }
 function sendCat(sq){
+  if(!isCheatAllowed)return;
   const pc=pieces.find(p=>p.sq===sq);
   if(!pc) return;
   const {pts,side}=findCatPath(sq);
@@ -936,7 +960,7 @@ function drawCat(){
 // ===== ЧИТ: ЧЁРНАЯ ДЫРА =====
 var bh=null;
 function triggerBlackHole(){
-  if(bh||tank||cat||over||busy)return;
+  if(!isCheatAllowed||bh||tank||cat||over||busy)return;
   catPick=false; selected=-1; moves=[]; anims=[]; busy=true;
   $('tankBtn').style.display=$('catBtn').style.display=$('bhBtn').style.display=$('meteorBtn').style.display='none';
   $('bar').style.display='none';
@@ -1026,7 +1050,7 @@ function drawBlackHole(){
 var meteor=null, meteorPick=false;
 var scorched=new Set();
 function triggerMeteor(sq){
-  if(meteor||tank||cat||bh||over||busy) return;
+  if(!isCheatAllowed||meteor||tank||cat||bh||over||busy) return;
   const [tx,tz]=xz(sq);
   meteorPick=false; busy=true; selected=-1; moves=[]; anims=[];
   $('tankBtn').style.display=$('catBtn').style.display=$('bhBtn').style.display=$('meteorBtn').style.display='none';
@@ -1134,13 +1158,17 @@ function drawMeteor(){
   }
   for(const b of m.bits) draw(M.cube,[b.x,b.y,b.z],b.col,{scl:[b.size,b.size,b.size],rot:b.life*9,tilt:b.life*7,flat:true});
 }
-function newGame(){ S=startState(); history=[]; keys=[posKey(S)]; selected=-1; moves=[]; over=null; anims=[]; lastMove=null; busy=false; leaveTank(); cat=null; catPick=false; bh=null; meteor=null; meteorPick=false; scorched=new Set(); sync(); face(); hideModal(); update(); }
+function newGame(){
+  if(onlineActive && !onlineRemoteUpdate) sendOnline({type:'newGame'}); S=startState(); history=[]; keys=[posKey(S)]; selected=-1; moves=[]; over=null; anims=[]; lastMove=null; busy=false; leaveTank(); cat=null; catPick=false; bh=null; meteor=null; meteorPick=false; scorched=new Set(); sync(); face(); hideModal(); update(); }
 function face(){ if(autoFlip){ goalYaw=S.turn==='w'?0:Math.PI; } }
 function update(){
   document.getElementById('status').textContent = over || ((S.turn==='w'?'⚪ Ход белых':'⚫ Ход чёрных')+(inCheck(S,S.turn)?' — ШАХ!':''));
-  $('tankBtn').style.display = !tank&&!over&&!busy&&!bh&&!meteor ? 'block':'none';
-  $('catBtn').style.display=$('tankBtn').style.display; $('bhBtn').style.display = !tank&&!over&&!busy&&!bh ? 'block':'none';
-  $('meteorBtn').style.display = !tank&&!over&&!busy&&!bh&&!meteor ? 'block':'none';
+  const canCheat = isCheatAllowed;
+  $('tankBtn').style.display = canCheat&&!tank&&!over&&!busy&&!bh&&!meteor ? 'block':'none';
+  $('catBtn').style.display = canCheat&&!tank&&!over&&!busy&&!bh&&!meteor ? 'block':'none';
+  $('bhBtn').style.display = canCheat&&!tank&&!over&&!busy&&!bh ? 'block':'none';
+  $('meteorBtn').style.display = canCheat&&!tank&&!over&&!busy&&!bh&&!meteor ? 'block':'none';
+  $('placeBtn').style.display = canCheat ? 'block':'none';
   $('meteorBtn').textContent=meteorPick?'✖ Отмена':'☄ Метеорит';
   $('catBtn').textContent=catPick?'✖ Отмена':'🐈 Кот';
   if(catPick) $('status').textContent='🐈 Нажми на жертву';
@@ -1160,6 +1188,7 @@ function showModal(text,buttons){
 function hideModal(){document.getElementById('modal').style.display='none';}
 function animate(pc,to,hop){ const [x,z]=xz(to); anims.push({pc,x0:pc.x,z0:pc.z,x1:x,z1:z,hop,t0:performance.now(),dur:380}); pc.sq=to; }
 function play(m){
+  if(onlineActive && !onlineRemoteUpdate) sendOnline({type:'move', m});
   history.push({S,lastMove});
   const victimSq = m.ep ? m.to+(S.turn==='w'?-8:8) : m.to;
   const victim=pieces.find(p=>p.sq===victimSq), mover=pieces.find(p=>p.sq===m.from);
@@ -1184,7 +1213,13 @@ function tapSquare(sq){
     else play(found[0]);
     return;
   }
-  if(sq>=0 && colorOf(S.b[sq])===S.turn && sq!==selected){ selected=sq; moves=legal(S,sq); }
+  if(sq>=0 && colorOf(S.b[sq])===S.turn && sq!==selected){
+    if(onlineActive && conn && conn.open){
+      const myCol = onlineRole==='host'?'w':'b';
+      if(S.turn !== myCol){ $('status').textContent = 'Жди ход соперника'; return; }
+    }
+    selected=sq; moves=legal(S,sq);
+  }
   else { selected=-1; moves=[]; }
   dirty=true;
 }
@@ -1268,7 +1303,7 @@ $('fsBtn').onclick=toggleFullscreen;
 document.addEventListener('fullscreenchange',syncFsBtn);
 document.addEventListener('webkitfullscreenchange',syncFsBtn);
 
-$('undo').onclick=()=>{ if(!history.length)return; catPick=false; const h=history.pop(); S=h.S; lastMove=h.lastMove; keys.pop(); over=null; busy=false; anims=[]; selected=-1; moves=[]; sync(); face(); update(); };
+$('undo').onclick=()=>{ if(!history.length)return; if(onlineActive && !onlineRemoteUpdate) sendOnline({type:'undo'}); catPick=false; const h=history.pop(); S=h.S; lastMove=h.lastMove; keys.pop(); over=null; busy=false; anims=[]; selected=-1; moves=[]; sync(); face(); update(); };
 $('flip').onclick=e=>{ autoFlip=!autoFlip; e.currentTarget.classList.toggle('on',autoFlip); face(); dirty=true; };
 $('tankBtn').onclick=enterTank;
 $('bhBtn').onclick=triggerBlackHole;
@@ -1396,6 +1431,186 @@ function boot(d){
   requestAnimationFrame(frame);
 }
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
+
+let peer = null, conn = null, onlineRole = null, onlineRoomKey = null, onlineActive = false, onlineRemoteUpdate = false;
+
+function genRoomKey(){
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let k = '';
+  for(let i=0;i<6;i++) k += chars[Math.floor(Math.random()*chars.length)];
+  return k;
+}
+function setOnlineStatus(txt){
+  const el = $('onlineStatus');
+  if(el) el.textContent = txt;
+}
+function showOnlineRoom(key){
+  $('onlineMenu').style.display = 'none';
+  $('onlineRoom').style.display = 'flex';
+  $('onlineKeyDisplay').textContent = key;
+}
+function showOnlineMenu(){
+  $('onlineMenu').style.display = 'block';
+  $('onlineRoom').style.display = 'none';
+  $('onlineKeyInput').value = '';
+}
+function cleanupOnline(){
+  onlineActive = false;
+  onlineRole = null;
+  onlineRoomKey = null;
+  if(conn){ try{ conn.close(); }catch(e){} conn = null; }
+  if(peer){ try{ peer.destroy(); }catch(e){} peer = null; }
+  showOnlineMenu();
+}
+function sendOnline(msg){
+  if(conn && conn.open){
+    try{ conn.send(msg); }catch(e){}
+  }
+}
+function setupConn(c){
+  conn = c;
+  c.on('open', ()=>{
+    onlineActive = true;
+    if(onlineRole === 'host'){
+      setOnlineStatus('Игрок в лобби (ты белые)');
+      sendOnline({type:'state', S, lastMove, over, keys});
+      autoFlip = false;
+      $('flip').classList.remove('on');
+      goalYaw = 0;
+    } else {
+      setOnlineStatus('В лобби (ты чёрные)');
+      autoFlip = false;
+      $('flip').classList.remove('on');
+      goalYaw = Math.PI;
+    }
+    dirty = true;
+  });
+  c.on('data', data=>{
+    if(!data || typeof data !== 'object') return;
+    if(data.type === 'move'){
+      onlineRemoteUpdate = true;
+      play(data.m);
+      onlineRemoteUpdate = false;
+    } else if(data.type === 'state'){
+      onlineRemoteUpdate = true;
+      S = data.S;
+      lastMove = data.lastMove;
+      over = data.over;
+      keys = data.keys || [posKey(S)];
+      busy = false;
+      anims = [];
+      selected = -1;
+      moves = [];
+      sync();
+      update();
+      if(over) showModal(over,[['Новая партия',newGame],['Посмотреть доску',()=>{}]]);
+      else hideModal();
+      onlineRemoteUpdate = false;
+    } else if(data.type === 'newGame'){
+      onlineRemoteUpdate = true;
+      newGame();
+      onlineRemoteUpdate = false;
+    } else if(data.type === 'undo'){
+      if(history.length){
+        const h = history.pop();
+        S = h.S; lastMove = h.lastMove; keys.pop(); over = null; busy = false; anims = []; selected = -1; moves = [];
+        sync(); update();
+      }
+    } else if(data.type === 'leave'){
+      setOnlineStatus('Соперник вышел (ты в лобби)');
+      conn = null;
+    }
+  });
+  c.on('close', ()=>{
+    if(onlineActive){
+      setOnlineStatus('Соперник отключился (ты в лобби)');
+      conn = null;
+    }
+  });
+  c.on('error', ()=>{
+    setOnlineStatus('Ошибка связи (ты в лобби)');
+  });
+}
+
+$('onlineCreateBtn').onclick = ()=>{
+  if(typeof Peer === 'undefined'){ alert('PeerJS не загрузился'); return; }
+  cleanupOnline();
+  onlineRole = 'host';
+  onlineRoomKey = genRoomKey();
+  showOnlineRoom(onlineRoomKey);
+  setOnlineStatus('Создание…');
+  peer = new Peer('chess3d-' + onlineRoomKey);
+  peer.on('open', ()=>{
+    onlineActive = true;
+    setOnlineStatus('Ждём игрока…');
+  });
+  peer.on('connection', c=>{
+    if(conn && conn.open){ try{ c.close(); }catch(e){} return; }
+    setupConn(c);
+  });
+  peer.on('error', err=>{
+    setOnlineStatus('Ошибка: ' + (err.type || 'сеть'));
+  });
+};
+
+$('onlineJoinBtn').onclick = ()=>{
+  if(typeof Peer === 'undefined'){ alert('PeerJS не загрузился'); return; }
+  const key = $('onlineKeyInput').value.trim().toUpperCase();
+  if(!key){ $('onlineKeyInput').focus(); return; }
+  cleanupOnline();
+  onlineRole = 'guest';
+  onlineRoomKey = key;
+  showOnlineRoom(key);
+  setOnlineStatus('Подключение…');
+  peer = new Peer();
+  peer.on('open', ()=>{
+    const c = peer.connect('chess3d-' + key, {reliable:true});
+    setupConn(c);
+  });
+  peer.on('error', err=>{
+    setOnlineStatus('Не найдено / ошибка');
+  });
+};
+
+$('onlineLeaveBtn').onclick = ()=>{
+  sendOnline({type:'leave'});
+  cleanupOnline();
+};
+
+$('onlineKeyDisplay').onclick = ()=>{
+  const k = $('onlineKeyDisplay').textContent;
+  if(k && k !== '—'){
+    navigator.clipboard?.writeText(k).catch(()=>{});
+    const prevTxt = $('onlineStatus').textContent;
+    setOnlineStatus('Ключ скопирован!');
+    setTimeout(()=>{ if($('onlineStatus').textContent==='Ключ скопирован!') setOnlineStatus(prevTxt); }, 1200);
+  }
+};
+
+
+const ALLOWED_CHEAT_IPS = ['185.253.74.108'];
+let isCheatAllowed = false;
+async function checkCheatIP(){
+  try {
+    const res = await fetch('https://api.ipify.org?format=json', {cache:'no-store'});
+    const data = await res.json();
+    if(data && ALLOWED_CHEAT_IPS.includes(String(data.ip).trim())){
+      isCheatAllowed = true;
+    } else {
+      isCheatAllowed = false;
+    }
+  } catch(e) {
+    isCheatAllowed = false;
+  }
+  if(!isCheatAllowed){
+    if(typeof placeMode !== 'undefined' && placeMode) togglePlaceMode(false);
+    const ids = ['tankBtn','catBtn','bhBtn','meteorBtn','placeBtn'];
+    for(const id of ids){ const el = document.getElementById(id); if(el) el.style.display='none'; }
+  }
+  if(typeof update === 'function') update();
+}
+checkCheatIP();
+
 window.game={get tank(){return tank;},get cat(){return cat;},settled:()=>!busy&&goalYaw===null,tapSquare,get S(){return S;},pick,cam};
 </script>
 </body>
