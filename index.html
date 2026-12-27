@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>3D шахматы</title>
-<meta name="claude:search" content="3D-шахматы для двоих на одном телефоне. Доска и объёмные фигуры, камеру можно вращать пальцем и приближать, есть отмена хода и новая партия.">
+<meta name="claude:search" content="3D-шахматы для двоих на одном телефоне. Доска и объёмные фигуры, камеру можно вращать пальцем и приближать, после конца игры можно начать новую партию.">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-html,body{height:100%;overflow:hidden;background:radial-gradient(circle at 50% 35%,#3b4258,#14161f);font-family:system-ui,sans-serif;color:#fff}
+html,body{height:100%;overflow:hidden;background:radial-gradient(ellipse at 18% 22%,#4a1f6e88,transparent 45%),radial-gradient(ellipse at 85% 75%,#0d4d7a88,transparent 48%),radial-gradient(ellipse at 70% 12%,#6e1f4a55,transparent 35%),#05060f;font-family:system-ui,sans-serif;color:#fff}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
 #status{position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%);background:#0009;border-radius:20px;padding:10px 18px;font-size:16px;white-space:nowrap;pointer-events:none}
 #bar{position:fixed;right:12px;top:55%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;align-items:stretch;width:136px;z-index:10}
@@ -17,6 +17,7 @@ button.on{background:#3d7bd9ee;border-color:#7fb3ff}
 #modal{position:fixed;inset:0;background:#000b;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;padding:20px;text-align:center;font-size:22px;z-index:30}
 #choices{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 #choices button{flex:none;min-width:84px;font-size:17px;padding:12px 16px}
+#robotBtn{display:none;background:#2980b9ee;border-color:#5dade2;font-size:14px;padding:11px 10px;width:100%}
 #tankBtn{display:none;background:#4f7a2aee;border-color:#8bc34a;font-size:14px;padding:11px 10px;width:100%}
 #catBtn{display:none;background:#c96a12ee;border-color:#f39c12;font-size:14px;padding:11px 10px;width:100%}
 #bhBtn{display:none;background:#1a0a2eee;border:1px solid #9b59b6;box-shadow:0 0 14px #8e44ad88;font-size:13px;padding:11px 8px;width:100%;white-space:nowrap}
@@ -50,6 +51,7 @@ button.on{background:#3d7bd9ee;border-color:#7fb3ff}
 #onlineBox input{width:100%;padding:6px;border-radius:8px;border:1px solid #ffffff38;background:#0d1018;color:#fff;font-size:12px;text-align:center;outline:none;user-select:text;-webkit-user-select:text}
 #onlineKeyDisplay{background:#0d1018;border:1px dashed #7fb3ff;border-radius:8px;padding:6px;text-align:center;font-weight:700;letter-spacing:1px;color:#ffdf6b;font-size:13px;user-select:text;-webkit-user-select:text;cursor:pointer}
 #onlineStatus{font-size:11px;text-align:center;opacity:.9;line-height:1.25}
+#replayUI{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 18px);display:none;gap:8px;white-space:nowrap;z-index:25}
 #onlineLeaveBtn{background:#7f2a2aee;border-color:#e74c3c}
 #bar{transform:none;overflow-y:auto;scrollbar-width:none}
 #bar>*{flex-shrink:0}
@@ -87,12 +89,14 @@ button.on{background:#3d7bd9ee;border-color:#7fb3ff}
 </div>
 <div id="bar">
   <button id="fsBtn">⛶ Весь экран</button>
-  <button id="undo">↶ Отменить</button>
+  <button id="replayBtn" style="display:none">🎬 Повтор</button>
+  <button id="soundBtn" class="on">🔊 Звук</button>
   <button id="flip" class="on">🔄 Поворот</button>
   <button id="top">👁 Вид</button>
-  <button id="new">✚ Заново</button>
+  <button id="new" style="display:none">✚ Заново</button>
   <div class="sep"></div>
   <button id="tankBtn">🪖 Танк</button>
+  <button id="robotBtn">🤖 Робот</button>
   <button id="catBtn">🐈 Кот</button>
   <button id="bhBtn">🕳 Чёрная дыра</button>
   <button id="meteorBtn">☄ Метеорит</button>
@@ -129,6 +133,7 @@ button.on{background:#3d7bd9ee;border-color:#7fb3ff}
   <button id="tfBtn">🤖 Трансформер</button>
   <button id="camModeBtn">👁 3-е лицо</button>
 </div>
+<div id="replayUI"><button id="rpPause">⏸ Пауза</button><button id="rpSpeed">⏩ x1</button><button id="rpAgain">⟲ Сначала</button><button id="rpExit">✖ Выйти</button></div>
 <div id="crosshair"></div>
 <div id="modal"><div id="mtext"></div><div id="choices"></div></div>
 
@@ -259,7 +264,7 @@ const sub=(a,b)=>a.map((x,i)=>x-b[i]);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 function quad(out,a,b,c,d){const n=norm(cross(sub(b,a),sub(c,a)));for(const v of [a,b,c,a,c,d])out.push([v,n]);}
-function lathe(out,profile,seg=28){
+function lathe(out,profile,seg=48){
   for(let k=0;k<profile.length-1;k++){
     const [r0,y0]=profile[k],[r1,y1]=profile[k+1], nl=Math.hypot(r1-r0,y1-y0)||1, nr=(y1-y0)/nl, ny=-(r1-r0)/nl;
     for(let i=0;i<seg;i++){
@@ -282,19 +287,43 @@ function box(out,cx,cy,cz,sx,sy,sz){
   return out;
 }
 const ball=(out,r,cy)=>lathe(out,Array.from({length:13},(_,i)=>{const t=i/12*Math.PI;return [r*Math.sin(t),cy-r*Math.cos(t)];}),20);
-const BASE=[[0,0],[.34,0],[.35,.06],[.31,.09],[.29,.14]];
+// основание с двумя ступенями и бортиком
+const BASE=[[0,0],[.33,0],[.355,.025],[.36,.055],[.34,.075],[.305,.085],[.325,.11],[.315,.135],[.28,.145]];
 const M={};
-M.p=mesh(ball(lathe([],BASE.concat([[.2,.2],[.12,.44],[.19,.47],[.19,.5],[.09,.53]])),.16,.66));
-{ const o=lathe([],BASE.concat([[.23,.22],[.19,.6],[.27,.66],[.27,.82],[.18,.82],[.17,.76],[0,.76]]));
-  for(let i=0;i<4;i++){const a=i*Math.PI/2+Math.PI/4; box(o,.22*Math.sin(a),.86,.22*Math.cos(a),.13,.1,.13);} M.r=mesh(o); }
-M.b=mesh(ball(ball(lathe([],BASE.concat([[.2,.22],[.11,.62],[.21,.66],[.21,.69],[.11,.73],[.19,.86],[.18,.95],[.11,1.06],[0,1.12]])),.055,1.15),.001,0));
-{ const o=lathe([],BASE.concat([[.22,.24],[.11,.8],[.22,.85],[.22,.88],[.13,.92],[.23,1.14],[.14,1.13],[0,1.18]]));
-  for(let i=0;i<8;i++){const a=i*Math.PI/4, s=[]; ball(s,.05,1.16); for(const v of s) o.push([[v[0][0]+.2*Math.sin(a),v[0][1],v[0][2]+.2*Math.cos(a)],v[1]]);}
-  ball(o,.08,1.24); M.q=mesh(o); }
-{ const o=lathe([],BASE.concat([[.23,.24],[.13,.84],[.23,.89],[.23,.92],[.15,.96],[.21,1.14],[0,1.2]]));
-  box(o,0,1.33,0,.08,.28,.08); box(o,0,1.36,0,.23,.08,.08); M.k=mesh(o); }
+const band=(out,r,y,w=.018)=>lathe(out,[[r-.012,y-w],[r+.012,y-w*.5],[r+.018,y],[r+.012,y+w*.5],[r-.012,y+w]]);
+const moved=(out,part,x,y,z)=>{ for(const v of part) out.push([[v[0][0]+x,v[0][1]+y,v[0][2]+z],v[1]]); };
+const bead=(out,r,x,y,z)=>{ const t=[]; ball(t,r,0); moved(out,t,x,y,z); };
+// у каждой фигуры есть отделка (trim), она рисуется другим цветом
+function piece(body,trim){ const m=mesh(body); band(trim,.335,.085,.014); m.trim=mesh(trim); return m; }
+
+{ const o=lathe([],BASE.concat([[.23,.17],[.2,.21],[.15,.27],[.12,.37],[.11,.44],[.19,.46],[.205,.49],[.17,.52],[.09,.54]]));
+  ball(o,.16,.67); const t=[]; band(t,.19,.49); M.p=piece(o,t); }
+
+{ const o=lathe([],BASE.concat([[.25,.18],[.235,.23],[.21,.28],[.19,.57],[.215,.61],[.27,.65],[.285,.69],[.285,.8],[.19,.8],[.175,.75],[0,.75]]));
+  for(let i=0;i<8;i++){ const a=i*Math.PI/4, t=[]; box(t,0,0,0,.11,.11,.085); const c=Math.cos(a), sn=Math.sin(a);
+    for(const [p,n] of t) o.push([[p[0]*c+(p[2]+.235)*sn, p[1]+.845, -p[0]*sn+(p[2]+.235)*c],[n[0]*c+n[2]*sn,n[1],-n[0]*sn+n[2]*c]]); }
+  const t=[]; band(t,.225,.27); band(t,.205,.59); band(t,.285,.72);
+  for(let i=0;i<4;i++){ const a=i*Math.PI/2; bead(t,.028,.2*Math.sin(a),.45,.2*Math.cos(a)); }
+  M.r=piece(o,t); }
+
+{ const o=lathe([],BASE.concat([[.22,.18],[.18,.24],[.13,.34],[.105,.6],[.2,.64],[.215,.67],[.18,.7],[.11,.73],[.15,.78],[.19,.86],[.185,.93],[.15,1.0],[.09,1.07],[.04,1.11],[0,1.12]]));
+  ball(o,.055,1.16); const t=[]; band(t,.2,.665); band(t,.11,.73); band(t,.183,.855,.012); bead(t,.028,0,1.225,0);
+  for(let i=0;i<6;i++) bead(t,.022,0,.88+i*.028,.19-i*i*.0042);
+  M.b=piece(o,t); }
+
+{ const o=lathe([],BASE.concat([[.24,.18],[.2,.25],[.15,.38],[.11,.79],[.21,.83],[.23,.86],[.2,.89],[.13,.92],[.15,.98],[.19,1.08],[.235,1.16],[.17,1.14],[.11,1.19],[0,1.2]]));
+  for(let i=0;i<10;i++){ const a=i*Math.PI/5; bead(o,.04,.215*Math.sin(a),1.17,.215*Math.cos(a)); }
+  ball(o,.07,1.25); const t=[]; band(t,.215,.855); band(t,.155,.965,.012); band(t,.2,.24); bead(t,.028,0,1.335,0);
+  for(let i=0;i<10;i++){ const a=i*Math.PI/5+Math.PI/10; bead(t,.022,.2*Math.sin(a),1.09,.2*Math.cos(a)); }
+  M.q=piece(o,t); }
+
+{ const o=lathe([],BASE.concat([[.25,.18],[.21,.25],[.17,.4],[.13,.83],[.22,.87],[.24,.9],[.21,.93],[.15,.96],[.17,1.02],[.22,1.14],[.21,1.17],[.14,1.19],[.07,1.22],[0,1.23]]));
+  const t=[]; box(t,0,1.35,0,.07,.26,.07); box(t,0,1.39,0,.21,.07,.07); band(t,.225,.9); band(t,.215,1.15); band(t,.2,.24);
+  for(let i=0;i<8;i++){ const a=i*Math.PI/4; bead(t,.025,.2*Math.sin(a),1.07,.2*Math.cos(a)); }
+  M.k=piece(o,t); }
+
 {
-  const o=lathe([],BASE.concat([[.24,.18],[0,.18]]));
+  const o=lathe([],BASE.concat([[.25,.17],[.24,.2],[0,.2]]));
   const P=[[-.2,.16],[.2,.16],[.17,.34],[.04,.5],[.16,.55],[.34,.52],[.39,.62],[.34,.72],[.13,.88],[.09,1.04],[-.02,.92],[-.15,.86],[-.24,.68],[-.25,.42]];
   const w=.12, V=(i,x)=>[x,P[i][1],-P[i][0]];
   const area=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
@@ -312,8 +341,14 @@ M.b=mesh(ball(ball(lathe([],BASE.concat([[.2,.22],[.11,.62],[.21,.66],[.21,.69],
   }
   P.forEach((_,i)=>{const j=(i+1)%P.length; quad(o,V(i,-w),V(j,-w),V(j,w),V(i,w));});
   for(const x of [-w,w]){const s=[]; ball(s,.03,.8); for(const v of s) o.push([[v[0][0]+x,v[0][1],v[0][2]-.1],v[1]]);}
-  M.n=mesh(o); }
+  // грива, уши
+  for(const [y,z] of [[.43,.262],[.52,.268],[.61,.268],[.7,.252],[.79,.22],[.87,.165],[.94,.1]]) box(o,0,y,z,.075,.065,.085);
+  for(const x of [-.065,.065]){ const e=[]; lathe(e,[[.045,0],[.02,.09],[0,.15]],10); moved(o,e,x,.93,-.03); }
+  const t=[]; band(t,.245,.19);
+  for(const x of [-.122,.122]){ bead(t,.033,x,.82,-.1); bead(t,.022,x,.6,-.33); }
+  M.n=piece(o,t); }
 M.cube=mesh(box([],0,0,0,1,1,1));
+{ const o=lathe([],[[.42,0],[.475,0]],64); lathe(o,[[.49,0],[.52,0]],64); M.saturn=mesh(o); }
 M.ball=mesh(ball([],1,0));
 M.cone=mesh(lathe([],[[1,0],[0,1]],14));
 M.disc=mesh(lathe([],[[0,0],[1,0]],32));
@@ -365,7 +400,39 @@ function camera(){
     sx*r[2],sy*u[2],a*f[2],f[2],
     sx*t[0],sy*t[1],-a*t[2]+b,-t[2]]);
 }
+// звёзды: точки на большой сфере, вращаются вместе с камерой
+const starProg=gl.createProgram();
+gl.attachShader(starProg,shader(gl.VERTEX_SHADER,`attribute vec4 s; uniform vec3 r,u,f; uniform vec2 k; uniform float time,px; varying float b;
+void main(){ float z=dot(s.xyz,f); gl_Position=vec4(dot(s.xyz,r)*k.x, dot(s.xyz,u)*k.y, z*.999, z);
+  b=.6+.4*sin(time*(.6+s.w*2.)+s.w*60.); gl_PointSize=(1.4+s.w*s.w*s.w*3.)*px; }`));
+gl.attachShader(starProg,shader(gl.FRAGMENT_SHADER,`precision mediump float; varying float b;
+void main(){ float d=length(gl_PointCoord-.5); float a=b*(1.-smoothstep(.2,.5,d)); gl_FragColor=vec4(vec3(.85,.9,1.)*a,a); }`));
+gl.linkProgram(starProg);
+const STARS=6000, starBuf=gl.createBuffer();
+{ const d=new Float32Array(STARS*4);
+  for(let i=0;i<STARS;i++){ const y=Math.random()*2-1, a=Math.random()*6.2832, q=Math.sqrt(1-y*y); d.set([q*Math.cos(a),y,q*Math.sin(a),Math.random()],i*4); }
+  gl.bindBuffer(gl.ARRAY_BUFFER,starBuf); gl.bufferData(gl.ARRAY_BUFFER,d,gl.STATIC_DRAW); }
+const starLoc={s:gl.getAttribLocation(starProg,'s')};
+for(const n of ['r','u','f','k','time','px']) starLoc[n]=gl.getUniformLocation(starProg,n);
+function drawSpace(now){
+  gl.useProgram(starProg); gl.disableVertexAttribArray(loc.p); gl.disableVertexAttribArray(loc.n);
+  gl.bindBuffer(gl.ARRAY_BUFFER,starBuf); gl.enableVertexAttribArray(starLoc.s); gl.vertexAttribPointer(starLoc.s,4,gl.FLOAT,false,0,0);
+  gl.uniform3fv(starLoc.r,basis.r); gl.uniform3fv(starLoc.u,basis.u); gl.uniform3fv(starLoc.f,basis.f);
+  gl.uniform2f(starLoc.k,H/(W*TAN),1/TAN); gl.uniform1f(starLoc.time,now/1000); gl.uniform1f(starLoc.px,cv.width/W);
+  gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  gl.drawArrays(gl.POINTS,0,STARS);
+  gl.disableVertexAttribArray(starLoc.s); gl.useProgram(prog); gl.depthMask(true); gl.disable(gl.BLEND);
+  // планеты под доской, по обе стороны
+  const t=now/1000;
+  draw(M.ball,[-22,-25,-28],[.78,.48,.3],{scl:[4.2,4.2,4.2],rot:t*.05});
+  for(const y of [-1.3,0,1.4]) draw(M.ball,[-22,-25+y,-28],[.92,.7,.48],{scl:[4.24-Math.abs(y)*.25,.35,4.24-Math.abs(y)*.25]});
+  draw(M.saturn,[-22,-25,-28],[.8,.72,.58],{scl:[13,1,13],tilt:.35,flat:true});
+  draw(M.ball,[22,-31,-11],[.5,.52,.6],{scl:[2.3,2.3,2.3]});
+  draw(M.ball,[23,-26,29],[.2,.46,.85],{scl:[4,4,4]});
+  draw(M.ball,[-21,-30,12],[.75,.28,.2],{scl:[1.8,1.8,1.8]});
+}
 function draw(m,pos,col,o={}){
+  if(m.trim && !o.flat) draw(m.trim,pos,col[0]>.5?[.93,.68,.22]:[.36,.62,.86],o);
   gl.bindBuffer(gl.ARRAY_BUFFER,m.buf);
   gl.enableVertexAttribArray(loc.p); gl.vertexAttribPointer(loc.p,3,gl.FLOAT,false,24,0);
   gl.enableVertexAttribArray(loc.n); gl.vertexAttribPointer(loc.n,3,gl.FLOAT,false,24,12);
@@ -375,9 +442,10 @@ function draw(m,pos,col,o={}){
 }
 
 // ===== ИГРА =====
+const $=id=>document.getElementById(id);
 let peer = null, conn = null, onlineRole = null, onlineRoomKey = null, onlineActive = false, onlineRemoteUpdate = false;
 let joinTimer=null;
-let spectating=false, fxSent=false, fxTime=0;
+let spectating=false, fxSent=false, fxTime=0, fxBuf=[], fxOffset=Infinity;
 let isCheatAllowed = false;
 let S, pieces, history, keys, selected=-1, moves=[], over=null, anims=[], autoFlip=true, lastMove=null, busy=false;
 const xz=sq=>[sq%8-3.5, 3.5-(sq>>3)];
@@ -395,10 +463,32 @@ const PARTS=[
   ['b',[0,1.02,-.1],-H2,0,.9,true], ['b',[0,.98,-.8],-H2,0,.8,true], ['q',[0,.98,-1.45],-H2,0,.75,true],
   ['k',[0,.72,.68],0,0,.62]
 ];
-let audio=null;
+let audio=null, soundOn=true;
+function audioCtx(){
+  try{ audio=audio||new (window.AudioContext||window.webkitAudioContext)(); if(audio.state==='suspended') audio.resume(); }catch(e){}
+  return audio;
+}
+addEventListener('pointerdown',audioCtx,true); // браузер включает звук только после касания
+function tone(freq,len,vol,delay=0,type='sine'){
+  const a=soundOn&&audioCtx(); if(!a) return;
+  const t=a.currentTime+delay, o=a.createOscillator(), g=a.createGain();
+  o.type=type; o.frequency.setValueAtTime(freq,t);
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+len);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t+len);
+}
+function moveSound(kind,delay=0){
+  const knock=(d,v)=>{ tone(190,.09,v,d,'triangle'); tone(620,.04,v*.4,d); };
+  if(kind==='capture'){ knock(delay,.55); tone(90,.22,.6,delay+.02,'square'); }
+  else if(kind==='castle'){ knock(delay,.4); knock(delay+.13,.4); }
+  else if(kind==='check'){ tone(660,.14,.22,delay); tone(880,.22,.22,delay+.12); }
+  else if(kind==='end'){ [523,659,784,1047].forEach((f,i)=>tone(f,.45,.2,delay+i*.14)); }
+  else knock(delay,.4);
+}
 function boom(freq,len,vol,remote){
+  if(!soundOn && remote) return;
   if(!remote && onlineActive) sendOnline({type:'boom',freq,len,vol});
-  try{ audio=audio||new (window.AudioContext||window.webkitAudioContext)();
+  if(!soundOn) return;
+  try{ audioCtx();
     const n=audio.sampleRate*len|0, buf=audio.createBuffer(1,n,audio.sampleRate), d=buf.getChannelData(0);
     for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);
     const src=audio.createBufferSource(), f=audio.createBiquadFilter(), g=audio.createGain();
@@ -422,6 +512,16 @@ function enterTank(){
   syncTfUI();
   $('status').textContent='🪖 Сборка танка…'; boom(300,1.2,.5);
 }
+// сразу в робота: фигуры слетаются со своих клеток, без сборки танка
+function enterRobot(){
+  enterTank();
+  if(!tank) return;
+  Object.assign(tank,{k:1,mode:'tf',view:'3p',morph:'toTf',tfAnim:0,yaw:0,pitch:.16,hullSqs:[]});
+  tank.tfParts=tank.parts.map(p=>({t:p.t,barrel:p.barrel,size:p.size,sx:p.fx,sy:0,sz:p.fz,srot:0,stilt:0,ssc:1}));
+  zoom=1; goalYaw=goalPitch=null;
+  syncTfUI();
+  $('status').textContent='🤖 Сборка робота…';
+}
 function leaveTank(){
   if(document.pointerLockElement===cv) document.exitPointerLock?.();
   if(tank && tank.heldPiece){ tank.heldPiece.held=false; tank.heldPiece=null; }
@@ -438,6 +538,7 @@ function syncTfUI(){
   $('grabBtn').style.display = isTf ? 'block' : 'none';
   $('throwBtn').style.display = isTf ? 'block' : 'none';
   $('fire').style.display = isTf ? 'none' : 'block';
+  $('exit').textContent = isTf ? 'Разобрать робота' : 'Разобрать танк';
 }
 function toggleTfView(){
   if(!tank || tank.mode!=='tf') return;
@@ -1192,12 +1293,16 @@ function drawMeteor(){
   for(const b of m.bits) draw(M.cube,[b.x,b.y,b.z],b.col,{scl:[b.size,b.size,b.size],rot:b.life*9,tilt:b.life*7,flat:true});
 }
 function newGame(){
-  spectating=false; if(onlineActive && !onlineRemoteUpdate) sendOnline({type:'newGame'}); S=startState(); history=[]; keys=[posKey(S)]; selected=-1; moves=[]; over=null; anims=[]; lastMove=null; busy=false; leaveTank(); cat=null; catPick=false; bh=null; meteor=null; meteorPick=false; scorched=new Set(); sync(); face(); hideModal(); update(); }
+  stopReplay();
+  spectating=false; fxBuf=[]; fxOffset=Infinity; if(onlineActive && !onlineRemoteUpdate) sendOnline({type:'newGame'}); S=startState(); history=[]; keys=[posKey(S)]; selected=-1; moves=[]; over=null; anims=[]; lastMove=null; busy=false; leaveTank(); cat=null; catPick=false; bh=null; meteor=null; meteorPick=false; scorched=new Set(); sync(); face(); hideModal(); update(); }
 function face(){ if(autoFlip){ goalYaw=S.turn==='w'?0:Math.PI; } }
 function update(){
   document.getElementById('status').textContent = over || ((S.turn==='w'?'⚪ Ход белых':'⚫ Ход чёрных')+(inCheck(S,S.turn)?' — ШАХ!':''));
   const canCheat = isCheatAllowed;
+  $('new').style.display = over ? '' : 'none';
+  $('replayBtn').style.display = over && history.length ? '' : 'none';
   $('tankBtn').style.display = canCheat&&!tank&&!over&&!busy&&!bh&&!meteor ? 'block':'none';
+  $('robotBtn').style.display = $('tankBtn').style.display;
   $('catBtn').style.display = canCheat&&!tank&&!over&&!busy&&!bh&&!meteor ? 'block':'none';
   $('bhBtn').style.display = canCheat&&!tank&&!over&&!busy&&!bh ? 'block':'none';
   $('meteorBtn').style.display = canCheat&&!tank&&!over&&!busy&&!bh&&!meteor ? 'block':'none';
@@ -1212,7 +1317,47 @@ function update(){
   }
   dirty=true;
 }
+let replay=null;
+function startReplay(){
+  if(replay||tank||cat||bh||meteor||spectating||!history.length) return;
+  const frames=history.concat([{S,lastMove}]);
+  replay={frames,i:0,next:performance.now()+1200,speed:1,paused:false,
+    save:{S,lastMove,scorched,busy,over,pitch:cam.pitch,yaw:cam.yaw,zoom}};
+  anims=[]; selected=-1; moves=[]; busy=true; scorched=new Set(); goalYaw=null; goalPitch=.72;
+  hideModal(); $('bar').style.display='none'; $('replayUI').style.display='flex';
+  rewindReplay();
+}
+function rewindReplay(){
+  const f=replay.frames[0];
+  replay.i=0; replay.next=performance.now()+1200; replay.paused=false; $('rpPause').textContent='⏸ Пауза';
+  anims=[]; S=f.S; lastMove=null; over=null; sync();
+  $('status').textContent='🎬 Повтор: начало';
+}
+function replayStep(now,dt){
+  if(replay.paused) return;
+  cam.yaw+=dt*.22;
+  if(now<replay.next || replay.i>=replay.frames.length-1) return;
+  const from=replay.frames[replay.i], to=replay.frames[++replay.i], m=to.lastMove, last=replay.i===replay.frames.length-1;
+  anims=[]; S=from.S; sync(); S=to.S; lastMove=m;
+  if(m) animateMove(m,from.S.turn); else { sync(); moveSound('capture'); }
+  if(last) moveSound('end',.6); else if(m && inCheck(S,S.turn)) moveSound('check',.45);
+  $('status').textContent = last ? (replay.save.over||'Конец повтора') : '🎬 Ход '+replay.i+' из '+(replay.frames.length-1)+(m?'':' · чит');
+  replay.next=now+1100/replay.speed;
+}
+function stopReplay(){
+  if(!replay) return;
+  const v=replay.save; replay=null;
+  ({S,lastMove,scorched,busy,over}=v); zoom=v.zoom; goalPitch=v.pitch; goalYaw=v.yaw;
+  anims=[]; sync(); $('replayUI').style.display='none'; $('bar').style.display='flex'; update();
+}
+$('replayBtn').onclick=startReplay;
+$('soundBtn').onclick=e=>{ soundOn=!soundOn; e.currentTarget.classList.toggle('on',soundOn); e.currentTarget.textContent=soundOn?'🔊 Звук':'🔇 Звук'; };
+$('rpPause').onclick=()=>{ replay.paused=!replay.paused; $('rpPause').textContent=replay.paused?'▶ Дальше':'⏸ Пауза'; };
+$('rpSpeed').onclick=()=>{ replay.speed=replay.speed>=4?1:replay.speed*2; $('rpSpeed').textContent='⏩ x'+replay.speed; };
+$('rpAgain').onclick=rewindReplay;
+$('rpExit').onclick=stopReplay;
 function showModal(text,buttons){
+  if(text===over && history.length) buttons=buttons.concat([['🎬 Повтор',startReplay]]);
   document.getElementById('mtext').textContent=text;
   const c=document.getElementById('choices'); c.innerHTML='';
   for(const [label,fn] of buttons){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{hideModal();fn();};c.appendChild(b);}
@@ -1220,17 +1365,24 @@ function showModal(text,buttons){
 }
 function hideModal(){document.getElementById('modal').style.display='none';}
 function animate(pc,to,hop){ const [x,z]=xz(to); anims.push({pc,x0:pc.x,z0:pc.z,x1:x,z1:z,hop,t0:performance.now(),dur:380}); pc.sq=to; }
+function animateMove(m,turn){
+  const victimSq = m.ep ? m.to+(turn==='w'?-8:8) : m.to;
+  const victim=pieces.find(p=>p.sq===victimSq), mover=pieces.find(p=>p.sq===m.from);
+  if(!mover) return;
+  if(victim){ victim.sq=-1; anims.push({pc:victim,fall:true,t0:performance.now()+220,dur:350}); }
+  animate(mover,m.to, mover.p.toLowerCase()==='n'?1.3:.25);
+  const rook=m.rook && pieces.find(p=>p.sq===m.rook[0]);
+  if(rook) animate(rook, m.rook[1], 1.1);
+  moveSound(victim?'capture':m.rook?'castle':'move',.34);
+}
 function play(m){
   if(onlineActive && !onlineRemoteUpdate) sendOnline({type:'move', m});
   history.push({S,lastMove});
-  const victimSq = m.ep ? m.to+(S.turn==='w'?-8:8) : m.to;
-  const victim=pieces.find(p=>p.sq===victimSq), mover=pieces.find(p=>p.sq===m.from);
-  if(victim){ victim.sq=-1; anims.push({pc:victim,fall:true,t0:performance.now()+220,dur:350}); }
-  animate(mover,m.to, mover.p.toLowerCase()==='n'?1.3:.25);
-  if(m.rook) animate(pieces.find(p=>p.sq===m.rook[0]), m.rook[1], 1.1);
+  animateMove(m,S.turn);
   $('tankBtn').style.display=$('catBtn').style.display=$('bhBtn').style.display=$('meteorBtn').style.display='none'; S=apply(S,m); keys.push(posKey(S)); lastMove=m; selected=-1; moves=[]; busy=true; dirty=true;
   const state=S;
   setTimeout(()=>{ if(S!==state)return; busy=false; anims=[]; sync(); over=result(S,keys);
+    if(over) moveSound('end'); else if(inCheck(S,S.turn)) moveSound('check');
     if(over) showModal(over,[['Новая партия',newGame],['Посмотреть доску',()=>{}]]); else face(); update(); },620);
 }
 function tapSquare(sq){
@@ -1312,7 +1464,6 @@ function up(e){ if(!pts.delete(e.pointerId))return; if(!pts.size&&start){ if(!st
 cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{zoom=Math.min(1.5,Math.max(.6,zoom*(e.deltaY>0?1.08:.93)));dirty=true;},{passive:true});
 
-const $=id=>document.getElementById(id);
 $('new').onclick=()=>showModal('Начать заново?',[['Да',newGame],['Нет',()=>{}]]);
 function toggleFullscreen(){
   const el=document.documentElement;
@@ -1337,9 +1488,9 @@ $('fsBtn').onclick=toggleFullscreen;
 document.addEventListener('fullscreenchange',syncFsBtn);
 document.addEventListener('webkitfullscreenchange',syncFsBtn);
 
-$('undo').onclick=()=>{ if(!history.length)return; if(onlineActive && !onlineRemoteUpdate) sendOnline({type:'undo'}); catPick=false; const h=history.pop(); S=h.S; lastMove=h.lastMove; keys.pop(); over=null; busy=false; anims=[]; selected=-1; moves=[]; sync(); face(); update(); };
 $('flip').onclick=e=>{ autoFlip=!autoFlip; e.currentTarget.classList.toggle('on',autoFlip); face(); dirty=true; };
 $('tankBtn').onclick=enterTank;
+$('robotBtn').onclick=enterRobot;
 $('bhBtn').onclick=triggerBlackHole;
 $('meteorBtn').onclick=()=>{ if(over||busy||tank||bh||meteor)return; meteorPick=!meteorPick; catPick=false; if(placeMode) togglePlaceMode(false); selected=-1; moves=[]; update(); };
 $('placeBtn').onclick=()=>togglePlaceMode();
@@ -1442,7 +1593,9 @@ function frame(now){
     for(const a of anims){ const k=Math.min(1,Math.max(0,(now-a.t0)/a.dur)), e=k*k*(3-2*k);
       if(a.fall){ a.pc.y=-e*.3; a.pc.shrink=1-e; }
       else { a.pc.x=a.x0+(a.x1-a.x0)*e; a.pc.z=a.z0+(a.z1-a.z0)*e; a.pc.y=Math.sin(k*Math.PI)*a.hop; } } }
-  if(!spectating){
+  if(replay) replayStep(now,step);
+  if(spectating) playFx(now);
+  else {
     if(tank){ tankStep(now,step); dirty=true; }
     if(cat){ catStep(step); dirty=true; }
     if(bh){ bhStep(step); dirty=true; }
@@ -1452,7 +1605,9 @@ function frame(now){
   if(!dirty)return; dirty=false;
   gl.uniformMatrix4fv(loc.vp,false,camera()); gl.uniform3fv(loc.eye,eye);
   gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-  if(!bh || bh.baseScl>0.01){ const bs=bh?bh.baseScl:1; draw(M.cube,[0,-.3,0],[.28,.15,.07],{scl:[9*bs,.5*bs,9*bs]}); }
+  drawSpace(now); dirty=true; // звёзды мерцают, поэтому кадр рисуется постоянно
+  if(!bh || bh.baseScl>0.01){ const bs=bh?bh.baseScl:1; draw(M.cube,[0,-.3,0],[.13,.12,.22],{scl:[9*bs,.5*bs,9*bs]});
+    for(const [x,z,w,d] of [[0,4.55,9.1,.07],[0,-4.55,9.1,.07],[4.55,0,.07,9.1],[-4.55,0,.07,9.1]]) draw(M.cube,[x*bs,-.12,z*bs],[.3,.75,1],{scl:[w*bs,.07*bs,d*bs],flat:true}); }
   if(!bh) for(let sq=0;sq<64;sq++){ if(tank&&tank.hullSqs&&tank.hullSqs.includes(sq))continue; const [x,z]=xz(sq), light=(sq%8+(sq>>3))%2;
     let col=light?[.91,.82,.65]:[.55,.35,.21];
     if(lastMove&&(sq===lastMove.from||sq===lastMove.to)) col=light?[.83,.85,.45]:[.6,.62,.24];
@@ -1522,13 +1677,13 @@ const PREFIX='chess3d-';
 function syncOnline(){
   if(onlineActive && !onlineRemoteUpdate) sendOnline({type:'state', S, lastMove, over, keys, history, scorched:[...scorched]});
 }
-// пока у меня танк/кот/дыра/метеорит, ~15 раз в секунду шлю сопернику, что рисовать
+// пока у меня танк/кот/дыра/метеорит, ~20 раз в секунду шлю сопернику, что рисовать
 function streamFx(now){
   if(!onlineActive || !conn || !conn.open) return;
   if(!(tank||cat||bh||meteor)){ if(fxSent){ fxSent=false; syncOnline(); } return; }
-  if(now-fxTime<66 || (conn.dataChannel && conn.dataChannel.bufferedAmount>200000)) return;
+  if(now-fxTime<48 || (conn.dataChannel && conn.dataChannel.bufferedAmount>200000)) return;
   fxTime=now; fxSent=true;
-  sendOnline({type:'fx',
+  sendOnline({type:'fx', ts:now,
     tank: tank && Object.assign({},tank,{heldPiece:null, view:'3p', moving:!!(held.up||held.down||held.left||held.right)}),
     cat: cat && {x:cat.x,z:cat.z,yaw:cat.yaw,t:cat.t,run:cat.run,paw:cat.paw},
     bh: bh && {t:bh.t,r:bh.r,baseScl:bh.baseScl,sqs:bh.sqs},
@@ -1544,9 +1699,33 @@ function showFx(d){
     if(placeMode) togglePlaceMode(false);
     hideModal(); $('bar').style.display='none';
   }
+  fxOffset=Math.min(fxOffset, performance.now()-d.ts);
+  fxBuf.push(d);
+  if(fxBuf.length===1) applyFx(d);
+}
+function applyFx(d){
   tank=d.tank; cat=d.cat; bh=d.bh; meteor=d.meteor; pieces=d.pieces; scorched=new Set(d.scorched);
   $('status').textContent = tank ? (tank.mode==='tf'?'🤖 Соперник в трансформере':'🪖 Соперник на танке') : cat ? '🐈 Соперник выпустил кота' : bh ? '🕳 Соперник открыл чёрную дыру' : '☄ Соперник вызвал метеорит';
   dirty=true;
+}
+// плавно смешиваем два снимка: числа интерполируются, остальное берётся из нового
+function mix(a,b,u){
+  if(typeof b==='number') return typeof a==='number' ? a+(b-a)*u : b;
+  if(!b || typeof b!=='object' || !a || typeof a!=='object') return b;
+  if(Array.isArray(b)) return a.length===b.length ? b.map((v,i)=>mix(a[i],v,u)) : b;
+  if(a.mode!==b.mode || a.morph!==b.morph) return b;
+  const o={}; for(const k in b) o[k]=mix(a[k],b[k],u);
+  return o;
+}
+// показываем с задержкой 100 мс, чтобы всегда было между чем сглаживать
+function playFx(now){
+  if(!fxBuf.length) return;
+  const at_=now-fxOffset-100;
+  while(fxBuf.length>2 && fxBuf[1].ts<=at_) fxBuf.shift();
+  const [a,b]=fxBuf;
+  if(!b) return applyFx(a);
+  const u=Math.max(0,Math.min(1,(at_-a.ts)/((b.ts-a.ts)||1)));
+  applyFx(mix(a,b,u));
 }
 // соперник пропал во время чита: возвращаем обычную доску
 function endFx(){
@@ -1555,7 +1734,7 @@ function endFx(){
 }
 // останавливаем всё локальное (танк, кот, дыра, метеорит), прежде чем принять позицию соперника
 function stopEffects(){
-  spectating=false;
+  spectating=false; fxBuf=[]; fxOffset=Infinity;
   leaveTank(); cat=null; bh=null; meteor=null; catPick=false; meteorPick=false;
   busy=false; anims=[]; selected=-1; moves=[]; hideModal();
 }
@@ -1566,8 +1745,9 @@ function setOnlineView(){
 }
 function onData(data){
   if(!data || typeof data !== 'object') return;
-  if(data.type === 'fx'){ showFx(data); return; }
+  if(data.type === 'fx'){ stopReplay(); showFx(data); return; }
   if(data.type === 'boom'){ boom(data.freq,data.len,data.vol,true); return; }
+  stopReplay();
   onlineRemoteUpdate = true;
   try{
     if(data.type === 'move' && data.m){
@@ -1582,11 +1762,6 @@ function onData(data){
       if(over) showModal(over,[['Новая партия',newGame],['Посмотреть доску',()=>{}]]);
     } else if(data.type === 'newGame'){
       newGame();
-    } else if(data.type === 'undo' && history.length){
-      stopEffects();
-      const h = history.pop();
-      S = h.S; lastMove = h.lastMove; keys.pop(); over = null;
-      sync(); update();
     }
   } finally { onlineRemoteUpdate = false; }
 }
@@ -1600,7 +1775,7 @@ function setupConn(c){
   c.on('open', ()=>{
     if(conn !== c) return;
     clearTimeout(joinTimer);
-    onlineActive = true;
+    stopReplay(); onlineActive = true;
     setOnlineView();
     if(onlineRole === 'host'){
       setOnlineStatus('Игрок в лобби (ты белые)');
@@ -1691,7 +1866,7 @@ async function checkCheatIP(){
   }
   if(!isCheatAllowed){
     if(typeof placeMode !== 'undefined' && placeMode) togglePlaceMode(false);
-    const ids = ['tankBtn','catBtn','bhBtn','meteorBtn','placeBtn'];
+    const ids = ['robotBtn','tankBtn','catBtn','bhBtn','meteorBtn','placeBtn'];
     for(const id of ids){ const el = document.getElementById(id); if(el) el.style.display='none'; }
   }
   if(S) update();
