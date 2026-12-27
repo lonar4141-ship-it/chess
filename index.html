@@ -53,6 +53,7 @@ button.on{background:#3d7bd9ee;border-color:#7fb3ff}
 #onlineLeaveBtn{background:#7f2a2aee;border-color:#e74c3c}
 </style>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>if(typeof window.Peer==="undefined"){document.write('<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"><\/script>');}</script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -1434,6 +1435,29 @@ hot?.ready ? hot.ready(boot) : boot(hot?.data);
 
 let peer = null, conn = null, onlineRole = null, onlineRoomKey = null, onlineActive = false, onlineRemoteUpdate = false;
 
+function ensurePeerJS(cb){
+  if(typeof window.Peer !== 'undefined'){ cb(); return; }
+  const urls = [
+    'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',
+    'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'
+  ];
+  let i = 0;
+  function tryNext(){
+    if(typeof window.Peer !== 'undefined'){ cb(); return; }
+    if(i >= urls.length){
+      setOnlineStatus('Нет PeerJS (проверь сеть)');
+      return;
+    }
+    const sc = document.createElement('script');
+    sc.src = urls[i++];
+    sc.async = true;
+    sc.onload = ()=>{ if(typeof window.Peer !== 'undefined') cb(); else tryNext(); };
+    sc.onerror = ()=>tryNext();
+    document.head.appendChild(sc);
+  }
+  tryNext();
+}
+
 function genRoomKey(){
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let k = '';
@@ -1441,18 +1465,24 @@ function genRoomKey(){
   return k;
 }
 function setOnlineStatus(txt){
-  const el = $('onlineStatus');
+  const el = document.getElementById('onlineStatus');
   if(el) el.textContent = txt;
 }
 function showOnlineRoom(key){
-  $('onlineMenu').style.display = 'none';
-  $('onlineRoom').style.display = 'flex';
-  $('onlineKeyDisplay').textContent = key;
+  const m = document.getElementById('onlineMenu');
+  const r = document.getElementById('onlineRoom');
+  const kd = document.getElementById('onlineKeyDisplay');
+  if(m) m.style.display = 'none';
+  if(r) r.style.display = 'flex';
+  if(kd) kd.textContent = key;
 }
 function showOnlineMenu(){
-  $('onlineMenu').style.display = 'block';
-  $('onlineRoom').style.display = 'none';
-  $('onlineKeyInput').value = '';
+  const m = document.getElementById('onlineMenu');
+  const r = document.getElementById('onlineRoom');
+  const ki = document.getElementById('onlineKeyInput');
+  if(m) m.style.display = 'block';
+  if(r) r.style.display = 'none';
+  if(ki) ki.value = '';
 }
 function cleanupOnline(){
   onlineActive = false;
@@ -1475,12 +1505,14 @@ function setupConn(c){
       setOnlineStatus('Игрок в лобби (ты белые)');
       sendOnline({type:'state', S, lastMove, over, keys});
       autoFlip = false;
-      $('flip').classList.remove('on');
+      const fl = document.getElementById('flip');
+      if(fl) fl.classList.remove('on');
       goalYaw = 0;
     } else {
       setOnlineStatus('В лобби (ты чёрные)');
       autoFlip = false;
-      $('flip').classList.remove('on');
+      const fl = document.getElementById('flip');
+      if(fl) fl.classList.remove('on');
       goalYaw = Math.PI;
     }
     dirty = true;
@@ -1532,61 +1564,85 @@ function setupConn(c){
   });
 }
 
-$('onlineCreateBtn').onclick = ()=>{
-  if(typeof Peer === 'undefined'){ alert('PeerJS не загрузился'); return; }
+function startCreateLobby(){
   cleanupOnline();
   onlineRole = 'host';
   onlineRoomKey = genRoomKey();
   showOnlineRoom(onlineRoomKey);
-  setOnlineStatus('Создание…');
-  peer = new Peer('chess3d-' + onlineRoomKey);
-  peer.on('open', ()=>{
-    onlineActive = true;
-    setOnlineStatus('Ждём игрока…');
+  setOnlineStatus('Загрузка сети…');
+  ensurePeerJS(()=>{
+    if(onlineRole !== 'host') return;
+    setOnlineStatus('Создание…');
+    try {
+      peer = new window.Peer('chess3d-' + onlineRoomKey);
+      peer.on('open', ()=>{
+        onlineActive = true;
+        setOnlineStatus('Ждём игрока…');
+      });
+      peer.on('connection', c=>{
+        if(conn && conn.open){ try{ c.close(); }catch(e){} return; }
+        setupConn(c);
+      });
+      peer.on('error', err=>{
+        setOnlineStatus('Ошибка: ' + (err && err.type ? err.type : 'сеть'));
+      });
+    } catch(e) {
+      setOnlineStatus('Ошибка запуска Peer');
+    }
   });
-  peer.on('connection', c=>{
-    if(conn && conn.open){ try{ c.close(); }catch(e){} return; }
-    setupConn(c);
-  });
-  peer.on('error', err=>{
-    setOnlineStatus('Ошибка: ' + (err.type || 'сеть'));
-  });
-};
+}
 
-$('onlineJoinBtn').onclick = ()=>{
-  if(typeof Peer === 'undefined'){ alert('PeerJS не загрузился'); return; }
-  const key = $('onlineKeyInput').value.trim().toUpperCase();
-  if(!key){ $('onlineKeyInput').focus(); return; }
+function startJoinLobby(){
+  const ki = document.getElementById('onlineKeyInput');
+  const key = (ki ? ki.value : '').trim().toUpperCase();
+  if(!key){ if(ki) ki.focus(); return; }
   cleanupOnline();
   onlineRole = 'guest';
   onlineRoomKey = key;
   showOnlineRoom(key);
-  setOnlineStatus('Подключение…');
-  peer = new Peer();
-  peer.on('open', ()=>{
-    const c = peer.connect('chess3d-' + key, {reliable:true});
-    setupConn(c);
+  setOnlineStatus('Загрузка сети…');
+  ensurePeerJS(()=>{
+    if(onlineRole !== 'guest') return;
+    setOnlineStatus('Подключение…');
+    try {
+      peer = new window.Peer();
+      peer.on('open', ()=>{
+        const c = peer.connect('chess3d-' + key, {reliable:true});
+        setupConn(c);
+      });
+      peer.on('error', err=>{
+        setOnlineStatus('Не найдено / ошибка');
+      });
+    } catch(e) {
+      setOnlineStatus('Ошибка запуска Peer');
+    }
   });
-  peer.on('error', err=>{
-    setOnlineStatus('Не найдено / ошибка');
-  });
-};
+}
 
-$('onlineLeaveBtn').onclick = ()=>{
-  sendOnline({type:'leave'});
-  cleanupOnline();
-};
-
-$('onlineKeyDisplay').onclick = ()=>{
-  const k = $('onlineKeyDisplay').textContent;
-  if(k && k !== '—'){
-    navigator.clipboard?.writeText(k).catch(()=>{});
-    const prevTxt = $('onlineStatus').textContent;
-    setOnlineStatus('Ключ скопирован!');
-    setTimeout(()=>{ if($('onlineStatus').textContent==='Ключ скопирован!') setOnlineStatus(prevTxt); }, 1200);
+document.addEventListener('click', e=>{
+  const t = e.target;
+  if(!t) return;
+  if(t.id === 'onlineCreateBtn' || t.closest('#onlineCreateBtn')){
+    e.preventDefault();
+    startCreateLobby();
+  } else if(t.id === 'onlineJoinBtn' || t.closest('#onlineJoinBtn')){
+    e.preventDefault();
+    startJoinLobby();
+  } else if(t.id === 'onlineLeaveBtn' || t.closest('#onlineLeaveBtn')){
+    e.preventDefault();
+    sendOnline({type:'leave'});
+    cleanupOnline();
+  } else if(t.id === 'onlineKeyDisplay' || t.closest('#onlineKeyDisplay')){
+    const kd = document.getElementById('onlineKeyDisplay');
+    const k = kd ? kd.textContent : '';
+    if(k && k !== '—'){
+      navigator.clipboard?.writeText(k).catch(()=>{});
+      const prevTxt = document.getElementById('onlineStatus')?.textContent || 'В лобби';
+      setOnlineStatus('Ключ скопирован!');
+      setTimeout(()=>{ if(document.getElementById('onlineStatus')?.textContent==='Ключ скопирован!') setOnlineStatus(prevTxt); }, 1200);
+    }
   }
-};
-
+});
 
 const ALLOWED_CHEAT_IPS = ['185.253.74.108'];
 let isCheatAllowed = false;
@@ -1594,11 +1650,7 @@ async function checkCheatIP(){
   try {
     const res = await fetch('https://api.ipify.org?format=json', {cache:'no-store'});
     const data = await res.json();
-    if(data && ALLOWED_CHEAT_IPS.includes(String(data.ip).trim())){
-      isCheatAllowed = true;
-    } else {
-      isCheatAllowed = false;
-    }
+    isCheatAllowed = !!(data && ALLOWED_CHEAT_IPS.includes(String(data.ip).trim()));
   } catch(e) {
     isCheatAllowed = false;
   }
