@@ -326,10 +326,11 @@ let target=[0,0,0], goalYaw=null, goalPitch=null, eye=[0,0,0], basis, W=1, H=1, 
 function resize(){ const d=Math.min(devicePixelRatio||1,2); W=innerWidth;H=innerHeight; cv.width=W*d;cv.height=H*d; gl.viewport(0,0,cv.width,cv.height); dirty=true; }
 addEventListener('resize',resize); resize();
 function camera(){
+  const mine=spectating?null:tank;
   cam.dist=Math.max(13, 6.1/(TAN*W/H))*zoom;
   const cp=Math.cos(cam.pitch), sp=Math.sin(cam.pitch);
   let dist=cam.dist, T=[0,0,0];
-  if(tank && tank.mode==='tf'){
+  if(mine && mine.mode==='tf'){
     const hx=-Math.sin(tank.yaw)*Math.cos(tank.pitch), hy=Math.sin(tank.pitch), hz=-Math.cos(tank.yaw)*Math.cos(tank.pitch);
     const is3p = tank.view==='3p';
     if(is3p){
@@ -351,7 +352,7 @@ function camera(){
       sx*r[2],sy*u[2],a*f[2],f[2],
       sx*t[0],sy*t[1],-a*t[2]+b,-t[2]]);
   }
-  if(tank){ const k=ease(tank.k); T=[tank.x*k,.5*k,tank.z*k]; dist=cam.dist+(11*zoom-cam.dist)*k; }
+  if(mine){ const k=ease(tank.k); T=[tank.x*k,.5*k,tank.z*k]; dist=cam.dist+(11*zoom-cam.dist)*k; }
   target=T;
   eye=[T[0]+dist*cp*Math.sin(cam.yaw), T[1]+dist*sp, T[2]+dist*cp*Math.cos(cam.yaw)];
   const f=norm(sub(target,eye)), r=norm(cross(f,[0,1,0])), u=cross(r,f);
@@ -376,6 +377,7 @@ function draw(m,pos,col,o={}){
 // ===== ИГРА =====
 let peer = null, conn = null, onlineRole = null, onlineRoomKey = null, onlineActive = false, onlineRemoteUpdate = false;
 let joinTimer=null;
+let spectating=false, fxSent=false, fxTime=0;
 let isCheatAllowed = false;
 let S, pieces, history, keys, selected=-1, moves=[], over=null, anims=[], autoFlip=true, lastMove=null, busy=false;
 const xz=sq=>[sq%8-3.5, 3.5-(sq>>3)];
@@ -394,7 +396,8 @@ const PARTS=[
   ['k',[0,.72,.68],0,0,.62]
 ];
 let audio=null;
-function boom(freq,len,vol){
+function boom(freq,len,vol,remote){
+  if(!remote && onlineActive) sendOnline({type:'boom',freq,len,vol});
   try{ audio=audio||new (window.AudioContext||window.webkitAudioContext)();
     const n=audio.sampleRate*len|0, buf=audio.createBuffer(1,n,audio.sampleRate), d=buf.getChannelData(0);
     for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);
@@ -744,7 +747,7 @@ function drawTank(){
     const fx=-Math.sin(t.yaw)*cp, fy=sp, fz=-Math.cos(t.yaw)*cp;
     const rx=Math.cos(t.yaw), rz=-Math.sin(t.yaw);
     const swing=t.armSwing*1.15;
-    const moving = held.up||held.down||held.left||held.right;
+    const moving = spectating ? t.moving : (held.up||held.down||held.left||held.right);
     const walk=Math.sin(performance.now()*.012)*(moving?.14:0);
     const parts=t.tfParts||t.parts;
 
@@ -1189,7 +1192,7 @@ function drawMeteor(){
   for(const b of m.bits) draw(M.cube,[b.x,b.y,b.z],b.col,{scl:[b.size,b.size,b.size],rot:b.life*9,tilt:b.life*7,flat:true});
 }
 function newGame(){
-  if(onlineActive && !onlineRemoteUpdate) sendOnline({type:'newGame'}); S=startState(); history=[]; keys=[posKey(S)]; selected=-1; moves=[]; over=null; anims=[]; lastMove=null; busy=false; leaveTank(); cat=null; catPick=false; bh=null; meteor=null; meteorPick=false; scorched=new Set(); sync(); face(); hideModal(); update(); }
+  spectating=false; if(onlineActive && !onlineRemoteUpdate) sendOnline({type:'newGame'}); S=startState(); history=[]; keys=[posKey(S)]; selected=-1; moves=[]; over=null; anims=[]; lastMove=null; busy=false; leaveTank(); cat=null; catPick=false; bh=null; meteor=null; meteorPick=false; scorched=new Set(); sync(); face(); hideModal(); update(); }
 function face(){ if(autoFlip){ goalYaw=S.turn==='w'?0:Math.PI; } }
 function update(){
   document.getElementById('status').textContent = over || ((S.turn==='w'?'⚪ Ход белых':'⚫ Ход чёрных')+(inCheck(S,S.turn)?' — ШАХ!':''));
@@ -1231,7 +1234,7 @@ function play(m){
     if(over) showModal(over,[['Новая партия',newGame],['Посмотреть доску',()=>{}]]); else face(); update(); },620);
 }
 function tapSquare(sq){
-  if(busy||tank)return;
+  if(busy||tank||spectating)return;
   if(over&&!placeMode)return;
   if(placeMode){ if(sq>=0) placePieceAt(sq); return; }
   if(meteorPick){ if(sq>=0) triggerMeteor(sq); return; }
@@ -1278,13 +1281,13 @@ cv.addEventListener('pointerdown',e=>{ cv.setPointerCapture(e.pointerId); pts.se
   if(pts.size===1) start={x:e.clientX,y:e.clientY,moved:false}; else if(start){start.moved=true; const [a,b]=[...pts.values()]; pinch=Math.hypot(a[0]-b[0],a[1]-b[1]);} });
 function isLocked(){ return document.pointerLockElement===cv; }
 function togglePointerLock(){
-  if(!tank || tank.mode!=='tf') return;
+  if(spectating || !tank || tank.mode!=='tf') return;
   if(isLocked()) document.exitPointerLock?.();
   else cv.requestPointerLock?.();
 }
 document.addEventListener('pointerlockchange',()=>{ dirty=true; });
 document.addEventListener('mousemove',e=>{
-  if(!isLocked() || !tank || tank.mode!=='tf') return;
+  if(!isLocked() || spectating || !tank || tank.mode!=='tf') return;
   goalYaw=goalPitch=null;
   tank.yaw-=e.movementX*.0026*mouseSens;
   tank.pitch=Math.min(1.25,Math.max(-1.05,tank.pitch-e.movementY*.0022*mouseSens));
@@ -1297,7 +1300,7 @@ cv.addEventListener('pointermove',e=>{
   if(start&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>10) start.moved=true;
   if(start&&start.moved){
     goalYaw=goalPitch=null;
-    if(tank && tank.mode==='tf'){
+    if(!spectating && tank && tank.mode==='tf'){
       tank.yaw-=(e.clientX-old[0])*.0032*mouseSens;
       tank.pitch=Math.min(1.25,Math.max(-1.05,tank.pitch-(e.clientY-old[1])*.0026*mouseSens));
     } else {
@@ -1397,6 +1400,7 @@ addEventListener('contextmenu',e=>{ if(e.target.tagName!=='INPUT') e.preventDefa
 addEventListener('blur',()=>{ for(const k in held) held[k]=false; });
 const KEYS={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right',W:'up',S:'down',A:'left',D:'right','ц':'up','ы':'down','ф':'left','в':'right','Ц':'up','Ы':'down','Ф':'left','В':'right'};
 addEventListener('keydown',e=>{
+  if(spectating) return;
   if(e.target.id==='onlineKeyInput'){ if(e.key==='Enter') $('onlineJoinBtn').click(); return; }
   if(e.ctrlKey||e.metaKey||e.altKey) return;
   if(KEYS[e.key]) held[KEYS[e.key]]=true;
@@ -1409,7 +1413,7 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{ if(KEYS[e.key]) held[KEYS[e.key]]=false; });
 cv.addEventListener('mousedown',e=>{
-  if(!tank||tank.won) return;
+  if(spectating||!tank||tank.won) return;
   if(e.button===0 && (e.target===cv || isLocked())){
     if(tank.mode==='tf') throwHeldPiece();
     else fire();
@@ -1438,10 +1442,13 @@ function frame(now){
     for(const a of anims){ const k=Math.min(1,Math.max(0,(now-a.t0)/a.dur)), e=k*k*(3-2*k);
       if(a.fall){ a.pc.y=-e*.3; a.pc.shrink=1-e; }
       else { a.pc.x=a.x0+(a.x1-a.x0)*e; a.pc.z=a.z0+(a.z1-a.z0)*e; a.pc.y=Math.sin(k*Math.PI)*a.hop; } } }
-  if(tank){ tankStep(now,step); dirty=true; }
-  if(cat){ catStep(step); dirty=true; }
-  if(bh){ bhStep(step); dirty=true; }
-  if(meteor){ meteorStep(step); dirty=true; }
+  if(!spectating){
+    if(tank){ tankStep(now,step); dirty=true; }
+    if(cat){ catStep(step); dirty=true; }
+    if(bh){ bhStep(step); dirty=true; }
+    if(meteor){ meteorStep(step); dirty=true; }
+    streamFx(now);
+  }
   if(!dirty)return; dirty=false;
   gl.uniformMatrix4fv(loc.vp,false,camera()); gl.uniform3fv(loc.eye,eye);
   gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
@@ -1497,6 +1504,7 @@ function showOnlineMenu(){
 }
 function cleanupOnline(){
   clearTimeout(joinTimer);
+  endFx(); fxSent=false;
   onlineActive = false;
   onlineRole = null;
   onlineRoomKey = null;
@@ -1514,8 +1522,40 @@ const PREFIX='chess3d-';
 function syncOnline(){
   if(onlineActive && !onlineRemoteUpdate) sendOnline({type:'state', S, lastMove, over, keys, history, scorched:[...scorched]});
 }
+// пока у меня танк/кот/дыра/метеорит, ~15 раз в секунду шлю сопернику, что рисовать
+function streamFx(now){
+  if(!onlineActive || !conn || !conn.open) return;
+  if(!(tank||cat||bh||meteor)){ if(fxSent){ fxSent=false; syncOnline(); } return; }
+  if(now-fxTime<66 || (conn.dataChannel && conn.dataChannel.bufferedAmount>200000)) return;
+  fxTime=now; fxSent=true;
+  sendOnline({type:'fx',
+    tank: tank && Object.assign({},tank,{heldPiece:null, view:'3p', moving:!!(held.up||held.down||held.left||held.right)}),
+    cat: cat && {x:cat.x,z:cat.z,yaw:cat.yaw,t:cat.t,run:cat.run,paw:cat.paw},
+    bh: bh && {t:bh.t,r:bh.r,baseScl:bh.baseScl,sqs:bh.sqs},
+    meteor,
+    pieces: pieces.map(p=>Object.assign({},p)),
+    scorched:[...scorched]
+  });
+}
+function showFx(d){
+  if(!spectating && (tank||cat||bh||meteor)) return; // свой чит не перебиваем
+  if(!spectating){
+    spectating=true; anims=[]; selected=-1; moves=[]; catPick=false; meteorPick=false;
+    if(placeMode) togglePlaceMode(false);
+    hideModal(); $('bar').style.display='none';
+  }
+  tank=d.tank; cat=d.cat; bh=d.bh; meteor=d.meteor; pieces=d.pieces; scorched=new Set(d.scorched);
+  $('status').textContent = tank ? (tank.mode==='tf'?'🤖 Соперник в трансформере':'🪖 Соперник на танке') : cat ? '🐈 Соперник выпустил кота' : bh ? '🕳 Соперник открыл чёрную дыру' : '☄ Соперник вызвал метеорит';
+  dirty=true;
+}
+// соперник пропал во время чита: возвращаем обычную доску
+function endFx(){
+  if(!spectating) return;
+  stopEffects(); sync(); update();
+}
 // останавливаем всё локальное (танк, кот, дыра, метеорит), прежде чем принять позицию соперника
 function stopEffects(){
+  spectating=false;
   leaveTank(); cat=null; bh=null; meteor=null; catPick=false; meteorPick=false;
   busy=false; anims=[]; selected=-1; moves=[]; hideModal();
 }
@@ -1526,6 +1566,8 @@ function setOnlineView(){
 }
 function onData(data){
   if(!data || typeof data !== 'object') return;
+  if(data.type === 'fx'){ showFx(data); return; }
+  if(data.type === 'boom'){ boom(data.freq,data.len,data.vol,true); return; }
   onlineRemoteUpdate = true;
   try{
     if(data.type === 'move' && data.m){
@@ -1550,7 +1592,7 @@ function onData(data){
 }
 function lostConn(c){
   if(conn !== c) return;
-  conn = null; clearTimeout(joinTimer);
+  conn = null; clearTimeout(joinTimer); endFx();
   setOnlineStatus(onlineRole==='host' ? 'Соперник вышел. Ждём нового…' : 'Связь потеряна. Выйди и зайди снова');
 }
 function setupConn(c){
